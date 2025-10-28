@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>황지아의 한글 매치! ✨</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 커스텀 핑크 테마 설정 */
+        :root {
+            --color-pink-primary: #FF70A6; /* 진한 핑크 */
+            --color-pink-light: #FF9BBD; /* 밝은 핑크 */
+            --color-purple-accent: #C77DFF; /* 보라색 강조 */
+            --color-bg-light: #FFF0F5; /* 연한 배경 핑크 */
+        }
+        .bg-primary { background-color: var(--color-pink-primary); }
+        .text-primary { color: var(--color-pink-primary); }
+        .bg-accent { background-color: var(--color-purple-accent); }
+        .border-primary { border-color: var(--color-pink-primary); }
+        .shadow-cute { box-shadow: 0 4px 6px -1px rgba(255, 112, 166, 0.4), 0 2px 4px -2px rgba(255, 112, 166, 0.2); }
+        .text-shadow-light { text-shadow: 1px 1px 2px rgba(255, 255, 255, 0.8); }
+        
+        body { font-family: 'Inter', sans-serif; }
+        .cutesy-font { 
+            font-weight: 800; 
+            letter-spacing: 0.05em;
+        }
+
+        /* 버튼 호버/클릭 애니메이션 및 선택 상태 */
+        .choice-button {
+            transition: all 0.1s ease-out;
+            /* 선택되지 않은 상태의 기본 테두리 */
+            border: 4px solid var(--color-pink-light);
+        }
+        .choice-button:hover:not(.selected) {
+            transform: scale(1.03);
+            box-shadow: 0 10px 15px -3px rgba(255, 155, 189, 0.7), 0 4px 6px -2px rgba(255, 155, 189, 0.4);
+        }
+        .choice-button:active {
+            transform: scale(0.98);
+        }
+        
+        /* 다중 선택 시 선택된 버튼 스타일 */
+        .choice-button.selected {
+            border-color: var(--color-purple-accent);
+            background-color: #EEDDFF; /* 연한 보라색 배경 */
+            transform: scale(1.05);
+            box-shadow: 0 0 0 4px rgba(199, 125, 255, 0.7); /* 보라색 아웃라인 */
+        }
+
+        /* 정답/오답 애니메이션 */
+        .correct-animation {
+            animation: bounce-in 0.5s ease;
+        }
+        @keyframes bounce-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+        
+        .incorrect-shake {
+            animation: shake 0.3s cubic-bezier(.36,.07,.19,.97) both;
+            transform: translate3d(0, 0, 0);
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        
+        /* 만든이 표시 고정 */
+        #creator-signature {
+            position: fixed;
+            bottom: 10px;
+            right: 10px;
+            font-size: 0.8rem;
+            color: #FF9BBD;
+            font-weight: 600;
+            opacity: 0.7;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4" style="background-color: var(--color-bg-light);">
+
+    <div id="game-container" class="w-full max-w-4xl bg-white p-6 md:p-10 rounded-3xl shadow-2xl border-4 border-primary cutesy-font transition-all duration-300">
+        
+        <!-- 헤더 및 점수판 -->
+        <header class="text-center mb-6">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-primary mb-2 text-shadow-light">
+                ✨ 황지아의 한글 매치! ✨
+            </h1>
+            <p class="text-purple-accent text-lg md:text-xl font-semibold" id="hint-text">
+                어떤 글자를 찾아야 할까?
+            </p>
+
+            <!-- 점수 및 컬렉션 버튼 -->
+            <div class="mt-4 flex flex-col md:flex-row justify-between items-center bg-pink-100 p-3 rounded-xl shadow-inner border border-primary">
+                <span class="text-lg md:text-2xl text-purple-600 mb-2 md:mb-0">💜 맞힌 문제: <span id="score" class="font-black text-primary">0</span> / 10 💜</span>
+                
+                <button onclick="startGame()" class="bg-primary text-white px-4 py-2 rounded-full text-lg shadow-cute hover:bg-pink-light transition duration-200">
+                    다시 시작
+                </button>
+            </div>
+            
+            <!-- 보석 컬렉션 -->
+            <div class="collection-display mt-4 p-3 bg-white rounded-xl shadow-md border border-pink-300">
+                <p class="text-xl font-bold text-primary mb-2">보석 모으기! (총 10종)</p>
+                <div id="jewel-collection" class="flex justify-center flex-wrap gap-2 text-3xl h-10">
+                    <!-- 보석 이모지가 여기에 표시됩니다 -->
+                </div>
+            </div>
+        </header>
+
+        <!-- 게임 영역 -->
+        <main class="text-center">
+            
+            <!-- 현재 문제 (글자) -->
+            <div id="question-box" class="mb-8 bg-accent p-6 rounded-3xl shadow-cute">
+                <p class="text-xl text-white mb-2" id="question-type-label">초성을 찾아보자!</p>
+                <div id="current-letter" class="text-9xl md:text-[150px] font-black text-white leading-none text-shadow-light transition-all duration-500">
+                    ?
+                </div>
+            </div>
+
+            <!-- 메시지 박스 -->
+            <div id="message-box" class="h-10 mb-6 font-bold text-2xl md:text-3xl">
+                <!-- 여기에 정답/오답 메시지가 표시됩니다 -->
+            </div>
+
+            <!-- 선택지 버튼 그리드 (4개) -->
+            <div id="choices-grid" class="grid grid-cols-2 gap-4 sm:grid-cols-4 md:gap-6">
+                <!-- 선택지 버튼들이 여기에 생성됩니다 -->
+            </div>
+        </main>
+        
+        <!-- 게임 오버 모달 (숨김 상태) -->
+        <div id="game-over-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50" onclick="closeModal(event)">
+            <div class="bg-white p-8 rounded-2xl max-w-sm w-full text-center border-4 border-primary shadow-cute correct-animation" onclick="event.stopPropagation()">
+                <div class="text-5xl mb-4">🎉</div>
+                <h2 class="text-3xl font-black text-primary mb-3">보석 10종 모두 수집 완료!</h2>
+                <p class="text-xl mb-6 text-gray-700">정말 대단해! 황지아 엄마가 칭찬해줄 거야!</p>
+                <button onclick="restartGameFromModal()" class="bg-accent text-white px-6 py-3 rounded-full text-xl shadow-cute hover:opacity-90 transition duration-200">
+                    다시 도전!
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 만든이 서명 -->
+    <div id="creator-signature">
+        만든이 by 황지아 엄마
+    </div>
+
+    <script>
+        const gameState = {
+            score: 0,
+            currentQuestion: null,
+            questionsPlayed: 0,
+            maxQuestions: 10, // 총 10문제
+            availableQuestions: [], // 남은 문제 풀
+            selectedChoices: [], // 현재 문제에서 선택된 답들 (복수 정답 처리용)
+            // 10가지 보석 엠블럼 (이모지 대체)
+            JEWEL_ICONS: ['💎', '✨', '💖', '💜', '💙', '💚', '💛', '🧡', '❤️', '🌟'],
+            collectedJewels: [], // 획득한 보석 아이콘
+        };
+
+        // 문제 데이터: correct는 항상 배열로 처리
+        const HANGUL_DATA_ALL = [
+            // 1. 초성 (Ja-eum) 문제 (단일 정답)
+            { type: '초성', letter: 'ㄱ', hint: 'ㄱ 소리로 시작하는 것은?', correct: [{ word: '가방', emoji: '👜' }], options: [{ word: '가방', emoji: '👜' }, { word: '나비', emoji: '🦋' }, { word: '다리미', emoji: '👕' }, { word: '라면', emoji: '🍜' }] },
+            { type: '초성', letter: 'ㄴ', hint: 'ㄴ 소리로 시작하는 것은?', correct: [{ word: '나무', emoji: '🌳' }], options: [{ word: '모자', emoji: '👒' }, { word: '나무', emoji: '🌳' }, { word: '자동차', emoji: '🚗' }, { word: '바나나', emoji: '🍌' }] },
+            
+            // 2. 모음 (Vowels) 문제 (단일 정답)
+            { type: '모음', letter: 'ㅏ', hint: '가운데 글자에 \'ㅏ\' 모음이 들어간 것은?', correct: [{ word: '바지', emoji: '👖' }], options: [{ word: '바지', emoji: '👖' }, { word: '포도', emoji: '🍇' }, { word: '우산', emoji: '☔' }, { word: '토끼', emoji: '🐰' }] },
+            { type: '모음', letter: 'ㅗ', hint: '가운데 글자에 \'ㅗ\' 모음이 들어간 것은?', correct: [{ word: '모자', emoji: '👒' }], options: [{ word: '사자', emoji: '🦁' }, { word: '모자', emoji: '👒' }, { word: '바나나', emoji: '🍌' }, { word: '치마', emoji: '👗' }] },
+            
+            // 3. 받침 (Batchim) 문제 (단일 정답)
+            { type: '받침', letter: 'ㄴ 받침', hint: '글자에 \'ㄴ\' 받침 소리가 있는 것은?', correct: [{ word: '연필', emoji: '✏️' }], options: [{ word: '연필', emoji: '✏️' }, { word: '토마토', emoji: '🍅' }, { word: '수박', emoji: '🍉' }, { word: '구름', emoji: '☁️' }] },
+            { type: '받침', letter: 'ㅁ 받침', hint: '글자에 \'ㅁ\' 받침 소리가 있는 것은?', correct: [{ word: '곰', emoji: '🐻' }], options: [{ word: '곰', emoji: '🐻' }, { word: '나비', emoji: '🦋' }, { word: '주스', emoji: '🥤' }, { word: '바나나', emoji: '🍌' }] },
+            
+            // 4. 복수 정답 문제 1: 초성 'ㅅ'이 들어간 것 2개
+            { type: '복수 정답', letter: 'ㅅ', hint: 'ㅅ 소리가 들어간 것을 **모두** 골라줘! (2개)', 
+              correct: [{ word: '사과', emoji: '🍎' }, { word: '수박', emoji: '🍉' }], 
+              options: [{ word: '사과', emoji: '🍎' }, { word: '토끼', emoji: '🐰' }, { word: '수박', emoji: '🍉' }, { word: '라면', emoji: '🍜' }] 
+            },
+
+            // 5. 복수 정답 문제 2: 모음 'ㅜ'가 들어간 것 2개
+            { type: '복수 정답', letter: 'ㅜ', hint: '글자에 \'ㅜ\' 모음이 들어간 것을 **모두** 골라줘! (2개)', 
+              correct: [{ word: '구두', emoji: '👠' }, { word: '우산', emoji: '☔' }], 
+              options: [{ word: '모자', emoji: '👒' }, { word: '구두', emoji: '👠' }, { word: '바나나', emoji: '🍌' }, { word: '우산', emoji: '☔' }] 
+            },
+            
+            // 6. 복수 정답 문제 3: 받침 'ㅇ'이 들어간 것 2개
+            { type: '복수 정답', letter: 'ㅇ 받침', hint: '글자에 \'ㅇ\' 받침 소리가 있는 것을 **모두** 골라줘! (2개)', 
+              correct: [{ word: '양말', emoji: '🧦' }, { word: '풍선', emoji: '🎈' }], 
+              options: [{ word: '치마', emoji: '👗' }, { word: '양말', emoji: '🧦' }, { word: '주스', emoji: '🥤' }, { word: '풍선', emoji: '🎈' }] 
+            },
+
+            // 7. 복수 정답 문제 4: 받침 'ㄹ'이 들어간 것 2개
+            { type: '복수 정답', letter: 'ㄹ 받침', hint: '글자에 \'ㄹ\' 받침 소리가 있는 것을 **모두** 골라줘! (2개)', 
+              correct: [{ word: '달', emoji: '🌕' }, { word: '연필', emoji: '✏️' }], 
+              options: [{ word: '모자', emoji: '👒' }, { word: '달', emoji: '🌕' }, { word: '연필', emoji: '✏️' }, { word: '자동차', emoji: '🚗' }] 
+            },
+        ];
+        
+        const $score = document.getElementById('score');
+        const $hintText = document.getElementById('hint-text');
+        const $questionTypeLabel = document.getElementById('question-type-label');
+        const $currentLetter = document.getElementById('current-letter');
+        const $choicesGrid = document.getElementById('choices-grid');
+        const $messageBox = document.getElementById('message-box');
+        const $gameOverModal = document.getElementById('game-over-modal');
+        const $jewelCollection = document.getElementById('jewel-collection'); // ID 변경 반영
+
+
+        // 배열 섞기 함수
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // 보석 컬렉션 UI 업데이트
+        function updateJewelCollection() {
+            $jewelCollection.innerHTML = '';
+            
+            for (let i = 0; i < gameState.maxQuestions; i++) {
+                const jewel = document.createElement('span');
+                jewel.classList.add('transition-transform', 'duration-300', 'hover:scale-110');
+                
+                if (i < gameState.collectedJewels.length) {
+                    // 획득한 보석
+                    jewel.textContent = gameState.collectedJewels[i]; 
+                } else {
+                    // 미획득 슬롯 (흰색 하트 모양 🤍)
+                    jewel.textContent = '🤍'; 
+                }
+                $jewelCollection.appendChild(jewel);
+            }
+        }
+
+        // 모든 버튼 비활성화
+        function disableAllButtons() {
+            document.querySelectorAll('.choice-button').forEach(btn => btn.disabled = true);
+        }
+        // 모든 버튼 활성화
+        function enableAllButtons() {
+            document.querySelectorAll('.choice-button').forEach(btn => btn.disabled = false);
+        }
+
+        // 새로운 문제 생성 및 표시
+        function nextQuestion() {
+            if (gameState.questionsPlayed >= gameState.maxQuestions) {
+                showGameOver();
+                return;
+            }
+
+            // 문제 풀이 비어있으면 새로 구성
+            if (gameState.availableQuestions.length === 0) {
+                 gameState.availableQuestions = shuffleArray([...HANGUL_DATA_ALL]);
+                 gameState.availableQuestions = gameState.availableQuestions.slice(0, gameState.maxQuestions);
+            }
+            
+            // 문제 풀에서 하나 꺼내기
+            const questionIndex = Math.floor(Math.random() * gameState.availableQuestions.length);
+            gameState.currentQuestion = gameState.availableQuestions.splice(questionIndex, 1)[0];
+            
+            gameState.questionsPlayed++;
+            gameState.selectedChoices = []; // 선택 초기화
+            
+            // UI 업데이트: 힌트, 글자, 선택지
+            $score.textContent = gameState.score;
+            $hintText.textContent = gameState.currentQuestion.hint;
+            $questionTypeLabel.textContent = `[ ${gameState.currentQuestion.type} 연습 ]`;
+            $currentLetter.textContent = gameState.currentQuestion.letter;
+            $choicesGrid.innerHTML = '';
+            $messageBox.textContent = ''; 
+            $messageBox.classList.remove('text-primary', 'text-purple-accent', 'correct-animation', 'incorrect-shake');
+            enableAllButtons(); // 버튼 다시 활성화
+
+            // 옵션 위치를 랜덤으로 섞음
+            const shuffledOptions = shuffleArray([...gameState.currentQuestion.options]);
+
+            shuffledOptions.forEach(option => {
+                const button = document.createElement('button');
+                const isMultiSelect = gameState.currentQuestion.correct.length > 1;
+
+                button.classList.add(
+                    'choice-button', 'bg-pink-100', 'p-4', 'md:p-6', 'rounded-xl', 
+                    'shadow-md', 'hover:bg-pink-200', 'transition', 'flex', 'flex-col', 
+                    'items-center', 'justify-center', 'border-4', 'border-pink-light',
+                    'sm:h-40', 'h-32' 
+                );
+                button.dataset.word = option.word;
+                
+                // 복수 정답일 경우, 클릭 이벤트 핸들러를 분리하여 처리
+                button.addEventListener('click', () => {
+                    if (isMultiSelect) {
+                        handleMultiChoice(button, option.word);
+                    } else {
+                        handleSingleChoice(option.word);
+                    }
+                });
+
+                button.innerHTML = `
+                    <span class="text-5xl md:text-7xl mb-1">${option.emoji}</span>
+                    <span class="text-xl md:text-2xl font-bold text-gray-800">${option.word}</span>
+                `;
+                $choicesGrid.appendChild(button);
+            });
+            
+            // 문제 상자에 애니메이션 적용
+            const $qBox = document.getElementById('question-box');
+            $qBox.classList.remove('correct-animation');
+            void $qBox.offsetWidth; 
+            $qBox.classList.add('correct-animation');
+        }
+        
+        // 단일 정답 문제 처리
+        function handleSingleChoice(selectedWord) {
+            const correctWord = gameState.currentQuestion.correct[0].word;
+            const isCorrect = selectedWord === correctWord;
+            
+            // 모든 버튼 비활성화
+            disableAllButtons();
+
+            if (isCorrect) {
+                processCorrectAnswer();
+            } else {
+                processIncorrectAnswer();
+            }
+        }
+
+        // 복수 정답 문제 처리
+        function handleMultiChoice(button, selectedWord) {
+            const isSelected = button.classList.contains('selected');
+            const correctWords = gameState.currentQuestion.correct.map(c => c.word);
+
+            if (isSelected) {
+                // 선택 해제
+                button.classList.remove('selected');
+                gameState.selectedChoices = gameState.selectedChoices.filter(word => word !== selectedWord);
+            } else {
+                // 선택
+                button.classList.add('selected');
+                gameState.selectedChoices.push(selectedWord);
+            }
+
+            const requiredCount = correctWords.length;
+            const currentCount = gameState.selectedChoices.length;
+
+            $messageBox.textContent = `선택 ${currentCount} / ${requiredCount} 개`;
+            $messageBox.classList.remove('text-primary', 'text-purple-accent');
+            $messageBox.classList.add('text-purple-600');
+            
+            // 필요한 개수만큼 모두 선택했을 때 검사 시작
+            if (currentCount === requiredCount) {
+                disableAllButtons();
+                // 정답 단어들을 Set으로 만들어 비교
+                const correctSet = new Set(correctWords);
+                const selectedSet = new Set(gameState.selectedChoices);
+
+                // 두 Set이 정확히 같은지 확인
+                const isCorrect = correctSet.size === selectedSet.size && 
+                                  [...selectedSet].every(word => correctSet.has(word));
+                
+                if (isCorrect) {
+                    processCorrectAnswer();
+                } else {
+                    processIncorrectAnswer();
+                }
+            } else if (currentCount > requiredCount) {
+                // 초과 선택 시 즉시 오답 처리
+                 disableAllButtons();
+                 processIncorrectAnswer("앗, 너무 많이 골랐어!");
+            }
+        }
+        
+        // 정답 처리 로직
+        function processCorrectAnswer() {
+            gameState.score++;
+            
+            // 새로운 보석 획득
+            if (gameState.collectedJewels.length < gameState.maxQuestions) {
+                const newJewel = gameState.JEWEL_ICONS[gameState.score - 1];
+                gameState.collectedJewels.push(newJewel);
+            }
+
+            $score.textContent = gameState.score;
+            $messageBox.textContent = `💖 정답! 새로운 보석을 획득했어!`;
+            $messageBox.classList.add('text-primary', 'correct-animation');
+            
+            updateJewelCollection(); 
+
+            setTimeout(() => {
+                nextQuestion();
+            }, 1500); 
+        }
+
+        // 오답 처리 로직
+        function processIncorrectAnswer(customMessage) {
+            $messageBox.textContent = customMessage || `앗, 아쉬워! 다시 한번 생각해 볼까?`;
+            $messageBox.classList.add('text-purple-accent', 'incorrect-shake');
+            
+            // 오답 후 1초 뒤에 다시 버튼 활성화 및 선택 초기화 (재도전 기회 제공)
+            setTimeout(() => {
+                $messageBox.textContent = gameState.currentQuestion.hint;
+                $messageBox.classList.remove('text-purple-accent', 'incorrect-shake');
+                $messageBox.classList.add('text-purple-600');
+                gameState.selectedChoices = [];
+                document.querySelectorAll('.choice-button').forEach(btn => {
+                    btn.disabled = false;
+                    btn.classList.remove('selected');
+                });
+            }, 1000);
+        }
+
+
+        // 게임 오버 모달 표시
+        function showGameOver() {
+            $gameOverModal.classList.remove('hidden');
+            $gameOverModal.classList.add('flex');
+        }
+
+        // 모달 닫기
+        function closeModal(event) {
+            if (event.target === $gameOverModal) {
+                $gameOverModal.classList.add('hidden');
+                $gameOverModal.classList.remove('flex');
+            }
+        }
+        
+        // 게임 재시작 (모달 또는 버튼에서 호출)
+        function restartGameFromModal() {
+            $gameOverModal.classList.add('hidden');
+            $gameOverModal.classList.remove('flex');
+            startGame();
+        }
+
+        // 게임 시작 및 초기화
+        function startGame() {
+            gameState.score = 0;
+            gameState.questionsPlayed = 0;
+            gameState.currentQuestion = null;
+            gameState.availableQuestions = []; 
+            gameState.collectedJewels = []; // 보석 컬렉션 초기화
+            gameState.selectedChoices = [];
+            
+            $score.textContent = '0';
+            $messageBox.textContent = '반가워! 황지아와 한글 공부를 시작하자!';
+            $messageBox.classList.remove('text-primary', 'text-purple-accent', 'correct-animation', 'incorrect-shake');
+            
+            updateJewelCollection(); // 보석 UI 초기화
+            
+            // 첫 문제 시작
+            setTimeout(nextQuestion, 500); 
+        }
+
+        // 페이지 로드 시 게임 시작
+        window.onload = startGame;
+        
+    </script>
+</body>
+</html>
